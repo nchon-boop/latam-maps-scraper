@@ -28,7 +28,7 @@ Ask only for what's missing:
 
 ## 3. Size it before running
 
-Count search points: towns matching the filters (`--min-pop`, default 5000), ×9 for towns over `--grid-pop` (300k), × number of queries.
+For a quick test use `--limit 10`. Count search points: towns matching the filters (`--min-pop`, default 5000), ×9 for towns over `--grid-pop` (300k), × number of queries.
 Each search takes ~10–20 s. Tell the user the estimate. Over ~200 searches: suggest `--max-places`, a region, or a higher `--min-pop`, and run it in the background.
 
 ## 4. Run

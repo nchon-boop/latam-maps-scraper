@@ -26,6 +26,9 @@ Options:
   --csv                         also write a .csv next to the .jsonl when done
   --site                        also visit each business's website for WhatsApp numbers and emails
   --skip-closed                 leave out businesses Maps marks as permanently or temporarily closed
+  --limit <n>                   stop after n businesses (good for quick tests)
+  --max-km <n>                  leave out businesses more than n km from the search point
+  --fast                        don't open each business's Maps page when the card lacks phone/website
   --headful                     show the browser`);
   process.exit(0);
 }
@@ -113,7 +116,8 @@ async function search(q, pt) {
       const rm = txt.match(/(\d[,.]\d)\s*\(([\d.,]+)\)/);
       const ph = txt.match(/\+\d{1,3}[\s\d-]{7,}|\b\d{2,4}[\s-]\d{3,4}[\s-]\d{3,4}\b/);
       const catLine = lines.find(l => l.includes(' · ') && !/Abierto|Cerrado|Apertura|Cierra|\+\d{2,3}\s|a\. m\.|p\. m\./.test(l)) || '';
-      const [category, address] = catLine.split(' · ');
+      const parts = catLine.split(' · ').map(s => s.trim()).filter(s => s && !/^[$€]+$/.test(s));
+      const category = parts[0] || '', address = parts.length > 1 ? parts[parts.length - 1] : '';
       const placeId = (a.href.match(/!1s(0x[0-9a-f]+:0x[0-9a-f]+)/) || [])[1] || a.href.split('?')[0];
       return {
         place_id: placeId,
@@ -161,8 +165,28 @@ async function siteInfo(website) {
   return out;
 }
 
+// some result cards (e.g. gyms) show no phone or website: open the place page for them
+const detail = await ctx.newPage();
+async function placeDetails(url) {
+  try {
+    await detail.goto(url + '?hl=es', { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await detail.waitForFunction(() => document.querySelector('h1')?.textContent?.trim(), { timeout: 15000 }).catch(() => {});
+    await detail.waitForTimeout(800);
+    return await detail.evaluate(() => ({
+      phone: (document.querySelector('button[data-item-id^="phone:tel:"]')?.getAttribute('data-item-id') || '').replace('phone:tel:', ''),
+      website: document.querySelector('a[data-item-id="authority"]')?.href || '',
+      address: document.querySelector('button[data-item-id="address"]')?.getAttribute('aria-label')?.replace(/^Dirección:\s*/, '') || '',
+    }));
+  } catch { return {}; }
+}
+const km = (a, b, c, d) => { const r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.sqrt(x * x + y * y) * 6371; };
+const MAX_KM = +opt('--max-km', 0);
+
+const LIMIT = +opt('--limit', 0);
+
 let added = 0, blocked = 0;
-for (const q of QUERIES) for (const pt of points) {
+outer: for (const q of QUERIES) for (const pt of points) {
+  if (LIMIT && seen.size >= LIMIT) break outer;
   const key = `${q}|${pt.lat},${pt.lon}`;
   if (done.has(key)) continue;
   let cards;
@@ -176,7 +200,14 @@ for (const q of QUERIES) for (const pt of points) {
   let n = 0;
   for (const c of cards) {
     if (!c.place_id || seen.has(c.place_id)) continue;
+    if (LIMIT && seen.size >= LIMIT) break;
     if (has('--skip-closed') && c.closed) continue;
+    c.km_from_search = c.lat ? +km(pt.lat, pt.lon, c.lat, c.lon).toFixed(1) : null;
+    if (MAX_KM && c.km_from_search != null && c.km_from_search > MAX_KM) continue;
+    if (!has('--fast') && (!c.phone || !c.website)) {
+      const d = await placeDetails(c.maps_url);
+      c.phone = c.phone || d.phone || ''; c.website = c.website || d.website || ''; if (d.address) c.address = d.address;
+    }
     seen.add(c.place_id);
     if (has('--site')) Object.assign(c, await siteInfo(c.website));
     fs.writeSync(fd, JSON.stringify({ query: q, country: COUNTRY, searched_place: pt.place, region: pt.region, ...c, scraped_at: new Date().toISOString() }) + '\n');
@@ -191,7 +222,7 @@ LOG(`done. added ${added}, total ${seen.size} → ${OUT}`);
 
 if (has('--csv')) {
   const rows = fs.readFileSync(OUT, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l));
-  const cols = ['name', 'category', 'address', 'phone', 'whatsapp', 'emails', 'website', 'rating', 'reviews', 'closed', 'searched_place', 'region', 'country', 'lat', 'lon', 'query', 'place_id', 'maps_url', 'scraped_at'];
+  const cols = ['name', 'category', 'address', 'phone', 'whatsapp', 'emails', 'website', 'rating', 'reviews', 'closed', 'searched_place', 'km_from_search', 'region', 'country', 'lat', 'lon', 'query', 'place_id', 'maps_url', 'scraped_at'];
   const esc = v => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   fs.writeFileSync(OUT.replace(/\.jsonl$/, '.csv'), [cols.join(','), ...rows.map(r => cols.map(c => esc(r[c])).join(','))].join('\n') + '\n');
   LOG('csv →', OUT.replace(/\.jsonl$/, '.csv'));
