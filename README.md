@@ -1,0 +1,81 @@
+# LatAm Google Maps Scraper
+
+Free Google Maps business scraper for **Latin America**. No API key, no paid service: it drives a real browser (Playwright), searches your query across every town in a country, region or list of places, and exports a clean, deduplicated list of businesses.
+
+Inspired by [growthenginenowoslawski/google-maps-scraper](https://github.com/growthenginenowoslawski/google-maps-scraper), which searches US zip codes through a paid API. This version is free and covers Latin America.
+
+## Why a grid
+
+One Google Maps search only shows the businesses near the map's center. To cover a whole country, this tool runs the same search at **every town** (and a **3×3 grid of points** inside big cities), then removes duplicates by Google Place ID.
+
+## Included: 17,000+ LatAm places
+
+`data/latam-places.csv` lists every town of 1,000+ people in 19 countries (from GeoNames):
+
+| country | place | region | lat | lon | population |
+|---|---|---|---|---|---|
+| uy | Punta del Este | Maldonado | -34.94747 | -54.93382 | 9277 |
+
+Countries: 🇲🇽 mx · 🇬🇹 gt · 🇸🇻 sv · 🇭🇳 hn · 🇳🇮 ni · 🇨🇷 cr · 🇵🇦 pa · 🇨🇺 cu · 🇩🇴 do · 🇵🇷 pr · 🇨🇴 co · 🇻🇪 ve · 🇪🇨 ec · 🇵🇪 pe · 🇧🇴 bo · 🇵🇾 py · 🇨🇱 cl · 🇦🇷 ar · 🇺🇾 uy
+
+## Setup
+
+```bash
+git clone https://github.com/nchon-boop/latam-maps-scraper.git
+cd latam-maps-scraper
+npm install
+npx playwright install chromium
+```
+
+## Usage
+
+```bash
+# Building managers in Punta del Este
+node scrape.mjs --query "administración de edificios" --country uy --places "Punta del Este" --csv
+
+# Gyms in every town of 5,000+ people in Colombia
+node scrape.mjs --query "gimnasio" --country co --csv
+
+# Several queries, one region, only the 20 biggest places
+node scrape.mjs --query "academia de inglés,instituto de idiomas" --country ar --region "Buenos Aires" --max-places 20 --csv
+
+# Long runs on macOS (keeps the Mac awake; resumable if it stops)
+nohup caffeinate -i node scrape.mjs --query "clínica dental" --country mx --csv > scrape.log 2>&1 &
+```
+
+### Options
+
+| flag | what it does |
+|---|---|
+| `--query` | search terms, comma-separated (write them in Spanish) |
+| `--country` | two-letter code from the list above |
+| `--region` | only places in this state / province / department |
+| `--places` | only these places, comma-separated |
+| `--min-pop` | skip places under this population (default 5000) |
+| `--max-places` | only the N biggest places |
+| `--grid-pop` | cities above this population get a 3×3 grid (default 300000) |
+| `--grid-km` | distance between grid points (default 4 km) |
+| `--zoom` | map zoom for each search (default 14) |
+| `--out` | output file (default `out/<country>-<query>.jsonl`) |
+| `--csv` | also write a CSV when done |
+| `--headful` | show the browser |
+
+## Output
+
+One row per business, deduplicated by Place ID:
+
+`name, category, address, phone, website, rating, reviews, closed, searched_place, region, country, query, place_id, maps_url, scraped_at`
+
+- `closed` = `permanently` / `temporarily` when Maps says so, so you can drop dead businesses.
+- Names stay in Spanish (`hl=es`): Maps otherwise sometimes translates them to English.
+
+## Good to know
+
+- **Resumable:** progress is saved after every search. Rerun the same command to continue.
+- **Slow on purpose:** random pauses between searches. If Google shows a "sorry" page, it waits 15 minutes and retries.
+- **Emails aren't on Maps.** Visit each business's website to find them.
+- Google's Terms of Service restrict automated access to Maps. Use responsibly, at a gentle pace, and check the rules that apply to you.
+
+## License
+
+MIT. Place data © GeoNames, CC BY 4.0.

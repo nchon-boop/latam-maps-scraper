@@ -1,0 +1,9 @@
+{
+  "name": "latam-maps-scraper",
+  "version": "1.0.0",
+  "description": "Free Google Maps business scraper for Latin America, searched on a grid of places",
+  "type": "module",
+  "license": "MIT",
+  "scripts": { "scrape": "node scrape.mjs" },
+  "dependencies": { "playwright": "^1.47.0" }
+}
