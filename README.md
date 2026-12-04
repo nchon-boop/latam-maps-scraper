@@ -16,6 +16,8 @@ One Google Maps search only shows the businesses near the map's center. To cover
 |---|---|---|---|---|---|
 | uy | Punta del Este | Maldonado | -34.94747 | -54.93382 | 9277 |
 
+`lat`/`lon` tell the scraper where to center the map for each search (Google Maps searches by map position, not by town name). `population` decides which towns to include (`--min-pop`) and which get a grid (`--grid-pop`).
+
 Countries: 🇲🇽 mx · 🇬🇹 gt · 🇸🇻 sv · 🇭🇳 hn · 🇳🇮 ni · 🇨🇷 cr · 🇵🇦 pa · 🇨🇺 cu · 🇩🇴 do · 🇵🇷 pr · 🇨🇴 co · 🇻🇪 ve · 🇪🇨 ec · 🇵🇪 pe · 🇧🇴 bo · 🇵🇾 py · 🇨🇱 cl · 🇦🇷 ar · 🇺🇾 uy
 
 ## Setup
@@ -58,22 +60,26 @@ nohup caffeinate -i node scrape.mjs --query "clínica dental" --country mx --csv
 | `--zoom` | map zoom for each search (default 14) |
 | `--out` | output file (default `out/<country>-<query>.jsonl`) |
 | `--csv` | also write a CSV when done |
+| `--site` | also visit each business's website for WhatsApp numbers and emails (slower) |
 | `--headful` | show the browser |
 
 ## Output
 
 One row per business, deduplicated by Place ID:
 
-`name, category, address, phone, website, rating, reviews, closed, searched_place, region, country, query, place_id, maps_url, scraped_at`
+`name, category, address, phone, whatsapp, emails, website, rating, reviews, closed, searched_place, region, country, lat, lon, query, place_id, maps_url, scraped_at`
 
+- `whatsapp` / `emails` (with `--site`): taken from the business's own website (wa.me links, contact page). Only emails on the business's own domain or a free-mail address are kept; web-designer, plugin and placeholder addresses are skipped.
 - `closed` = `permanently` / `temporarily` when Maps says so, so you can drop dead businesses.
+- `lat` / `lon` = the business's own location on the map.
 - Names stay in Spanish (`hl=es`): Maps otherwise sometimes translates them to English.
 
 ## Good to know
 
 - **Resumable:** progress is saved after every search. Rerun the same command to continue.
 - **Slow on purpose:** random pauses between searches. If Google shows a "sorry" page, it waits 15 minutes and retries.
-- **Emails aren't on Maps.** Visit each business's website to find them.
+- **Emails aren't on Maps.** Use `--site` to pull them from each business's website.
+- **Next step:** to turn this into verified, send-ready contacts (cleaning, decision-makers, email verification), see [lead-pipeline](https://github.com/nchon-boop/lead-pipeline) and its [RULES.md](https://github.com/nchon-boop/lead-pipeline/blob/main/RULES.md).
 - Google's Terms of Service restrict automated access to Maps. Use responsibly, at a gentle pace, and check the rules that apply to you.
 
 ## License

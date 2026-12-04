@@ -24,6 +24,7 @@ Options:
   --zoom <n>                    map zoom per search (default 14)
   --out <file>                  output .jsonl (default out/<cc>-<query>.jsonl)
   --csv                         also write a .csv next to the .jsonl when done
+  --site                        also visit each business's website for WhatsApp numbers and emails
   --headful                     show the browser`);
   process.exit(0);
 }
@@ -123,9 +124,40 @@ async function search(q, pt) {
         phone: ph ? ph[0].replace(/\s|-/g, '') : '',
         website: site ? site.href : '',
         closed: /Cerrado permanentemente|Permanently closed/i.test(txt) ? 'permanently' : /Cerrado temporalmente|Temporarily closed/i.test(txt) ? 'temporarily' : '',
+        lat: +((a.href.match(/!3d(-?\d+\.\d+)/) || [])[1] || 0) || null,
+        lon: +((a.href.match(/!4d(-?\d+\.\d+)/) || [])[1] || 0) || null,
         maps_url: a.href.split('?')[0],
       };
     }));
+}
+
+// optional website pass: WhatsApp numbers (wa.me / api.whatsapp.com links) and emails on the business's own site
+const FREEMAIL = /@(gmail|hotmail|outlook|live|yahoo|icloud|msn|protonmail)\./i;
+const JUNK = /(ejemplo|example|usuario|nombre|correo@|email@|tu@|your@|sentry|wixpress|godaddy|domain\.com|\.(png|jpe?g|gif|webp|svg)$)/i;
+const DIRECTORY = /(facebook|instagram|linktr\.ee|linktree|doctoralia|wa\.me|whatsapp|google\.|tripadvisor|mercadolibre)/i;
+async function siteInfo(website) {
+  const out = { whatsapp: '', emails: '' };
+  if (!website || DIRECTORY.test(website)) return out;
+  let host; try { host = new URL(website).hostname.replace(/^www\./, ''); } catch { return out; }
+  const pages = [website, new URL('/contacto', website).href, new URL('/contact', website).href];
+  const wa = new Set(), em = new Set();
+  for (const u of pages) {
+    try {
+      const r = await fetch(u, { signal: AbortSignal.timeout(12000), redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0' } });
+      if (!r.ok) continue;
+      const html = (await r.text()).slice(0, 2_000_000);
+      for (const m of html.matchAll(/(?:wa\.me\/|api\.whatsapp\.com\/send\/?\?phone=|whatsapp\.com\/send\?phone=)\+?(\d{8,15})/gi)) wa.add('+' + m[1]);
+      for (const m of html.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)) {
+        const e = m[0].toLowerCase();
+        if (JUNK.test(e)) continue;
+        const d = e.split('@')[1];
+        if (d === host || d.endsWith('.' + host) || host.endsWith('.' + d) || FREEMAIL.test(e)) em.add(e);   // only the business's own emails
+      }
+    } catch {}
+    if (wa.size && em.size) break;
+  }
+  out.whatsapp = [...wa].join(' | '); out.emails = [...em].slice(0, 5).join(' | ');
+  return out;
 }
 
 let added = 0, blocked = 0;
@@ -144,6 +176,7 @@ for (const q of QUERIES) for (const pt of points) {
   for (const c of cards) {
     if (!c.place_id || seen.has(c.place_id)) continue;
     seen.add(c.place_id);
+    if (has('--site')) Object.assign(c, await siteInfo(c.website));
     fs.writeSync(fd, JSON.stringify({ query: q, country: COUNTRY, searched_place: pt.place, region: pt.region, ...c, scraped_at: new Date().toISOString() }) + '\n');
     n++; added++;
   }
@@ -156,7 +189,7 @@ LOG(`done. added ${added}, total ${seen.size} → ${OUT}`);
 
 if (has('--csv')) {
   const rows = fs.readFileSync(OUT, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l));
-  const cols = ['name', 'category', 'address', 'phone', 'website', 'rating', 'reviews', 'closed', 'searched_place', 'region', 'country', 'query', 'place_id', 'maps_url', 'scraped_at'];
+  const cols = ['name', 'category', 'address', 'phone', 'whatsapp', 'emails', 'website', 'rating', 'reviews', 'closed', 'searched_place', 'region', 'country', 'lat', 'lon', 'query', 'place_id', 'maps_url', 'scraped_at'];
   const esc = v => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   fs.writeFileSync(OUT.replace(/\.jsonl$/, '.csv'), [cols.join(','), ...rows.map(r => cols.map(c => esc(r[c])).join(','))].join('\n') + '\n');
   LOG('csv →', OUT.replace(/\.jsonl$/, '.csv'));
