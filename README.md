@@ -75,6 +75,17 @@ One row per business, deduplicated by Place ID:
 - `lat` / `lon` = the business's own location on the map.
 - Names stay in Spanish (`hl=es`): Maps otherwise sometimes translates them to English.
 
+## Use it as a Claude Code skill
+
+`skills/maps-scrape/SKILL.md` lets Claude Code run the scraper for you ("find all the gyms in Medellín").
+
+```bash
+mkdir -p ~/.claude/skills/maps-scrape
+cp skills/maps-scrape/SKILL.md ~/.claude/skills/maps-scrape/
+```
+
+Then ask Claude Code in plain words, or type `/maps-scrape`.
+
 ## Good to know
 
 - **Resumable:** progress is saved after every search. Rerun the same command to continue.
