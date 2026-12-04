@@ -61,6 +61,7 @@ nohup caffeinate -i node scrape.mjs --query "clínica dental" --country mx --csv
 | `--out` | output file (default `out/<country>-<query>.jsonl`) |
 | `--csv` | also write a CSV when done |
 | `--site` | also visit each business's website for WhatsApp numbers and emails (slower) |
+| `--skip-closed` | leave out businesses Maps marks as permanently or temporarily closed |
 | `--headful` | show the browser |
 
 ## Output
@@ -70,7 +71,7 @@ One row per business, deduplicated by Place ID:
 `name, category, address, phone, whatsapp, emails, website, rating, reviews, closed, searched_place, region, country, lat, lon, query, place_id, maps_url, scraped_at`
 
 - `whatsapp` / `emails` (with `--site`): taken from the business's own website (wa.me links, contact page). Only emails on the business's own domain or a free-mail address are kept; web-designer, plugin and placeholder addresses are skipped.
-- `closed` = `permanently` / `temporarily` when Maps says so, so you can drop dead businesses.
+- `closed` = `permanently` / `temporarily` when Maps says so (or use `--skip-closed` to leave them out).
 - `lat` / `lon` = the business's own location on the map.
 - Names stay in Spanish (`hl=es`): Maps otherwise sometimes translates them to English.
 
@@ -79,7 +80,7 @@ One row per business, deduplicated by Place ID:
 - **Resumable:** progress is saved after every search. Rerun the same command to continue.
 - **Slow on purpose:** random pauses between searches. If Google shows a "sorry" page, it waits 15 minutes and retries.
 - **Emails aren't on Maps.** Use `--site` to pull them from each business's website.
-- **Next step:** to turn this into verified, send-ready contacts (cleaning, decision-makers, email verification), see [lead-pipeline](https://github.com/nchon-boop/lead-pipeline) and its [RULES.md](https://github.com/nchon-boop/lead-pipeline/blob/main/RULES.md).
+- **Works for any business type:** it scrapes whatever you search for, in any vertical. No filtering by industry.
 - Google's Terms of Service restrict automated access to Maps. Use responsibly, at a gentle pace, and check the rules that apply to you.
 
 ## License

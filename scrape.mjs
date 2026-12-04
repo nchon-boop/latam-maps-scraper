@@ -25,6 +25,7 @@ Options:
   --out <file>                  output .jsonl (default out/<cc>-<query>.jsonl)
   --csv                         also write a .csv next to the .jsonl when done
   --site                        also visit each business's website for WhatsApp numbers and emails
+  --skip-closed                 leave out businesses Maps marks as permanently or temporarily closed
   --headful                     show the browser`);
   process.exit(0);
 }
@@ -175,6 +176,7 @@ for (const q of QUERIES) for (const pt of points) {
   let n = 0;
   for (const c of cards) {
     if (!c.place_id || seen.has(c.place_id)) continue;
+    if (has('--skip-closed') && c.closed) continue;
     seen.add(c.place_id);
     if (has('--site')) Object.assign(c, await siteInfo(c.website));
     fs.writeSync(fd, JSON.stringify({ query: q, country: COUNTRY, searched_place: pt.place, region: pt.region, ...c, scraped_at: new Date().toISOString() }) + '\n');
